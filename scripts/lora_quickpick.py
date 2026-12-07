@@ -401,7 +401,6 @@ def _register(app: FastAPI):
         ext = (ext or "").lower()
         if not name or ext not in {item.lstrip('.') for item in PREVIEW_EXTS}:
             return Response(status_code=400)
-        roots = _get_lora_roots()
         rel = key or ""
         tag = None
         if rel.startswith('['):
@@ -420,33 +419,34 @@ def _register(app: FastAPI):
             yield stem
             yield stem.replace(' ', '_')
             yield stem.replace('_', ' ')
+        def find_preview(folder, stem, files=None):
+            if files is None:
+                try:
+                    files = os.listdir(folder)
+                except OSError:
+                    return None
+            for suffix in ('', '.preview'):
+                wanted = f"{stem}{suffix}.{ext}".lower()
+                for filename in files:
+                    if filename.lower() == wanted:
+                        return try_send(os.path.join(folder, filename))
+            return None
         if rel:
             for base in _get_lora_roots():
                 base_tag = os.path.basename(base) or os.path.basename(os.path.dirname(base))
                 if tag and base_tag != tag:
                     continue
                 for nm in name_variants(name):
-                    cand = os.path.join(base, rel, f"{nm}.{ext}")
-                    hit = try_send(cand)
+                    hit = find_preview(os.path.join(base, rel), nm)
                     if hit: return hit
-                    for alt in (f"{nm}.{ext}".lower(), f"{nm}.{ext}".upper()):
-                        hit = try_send(os.path.join(base, rel, alt))
-                        if hit: return hit
-        image_exts = {'.png', '.jpg', '.jpeg', '.webp'}
         for base in _get_lora_roots():
             base_depth = base.count(os.sep)
             for cur, _, files in os.walk(base, followlinks=True):
                 if cur.count(os.sep) - base_depth > 6:
                     continue
                 for nm in name_variants(name):
-                    for f in files:
-                        stem, file_ext = os.path.splitext(f)
-                        if stem.lower() == nm.lower() and file_ext.lower() in image_exts:
-                            p1 = os.path.join(cur, f"{nm}.{ext}")
-                            return FileResponse(
-                                p1 if os.path.exists(p1) else os.path.join(cur, f),
-                                headers={'Cache-Control':'public, max-age=604800'}
-                            )
+                    hit = find_preview(cur, nm, files)
+                    if hit: return hit
         return Response(status_code=404)
 def on_app_started(_: gr.Blocks, app: FastAPI):
     _register(app)

@@ -419,6 +419,9 @@
 
     function renderBox() {
       syncThemeVars();
+      wrapper.querySelectorAll(".lqp-tile").forEach(tile => {
+        tile.classList.toggle("lqp-tile--selected", !!selected.get(tile.dataset.name)?.on);
+      });
       box.innerHTML = "";
       const actions = el("div", { class: "lqp-actions" });
       const addBtn = (title, text, onClick) => {
@@ -567,6 +570,9 @@
             const obj = selected.get(name) || {w:1,on:true};
             obj.on = chk.checked; selected.set(name, obj);
             chip.classList.toggle("off", !chk.checked);
+            wrapper.querySelectorAll(".lqp-tile").forEach(tile => {
+              if (tile.dataset.name === name) tile.classList.toggle("lqp-tile--selected", chk.checked);
+            });
           });
 
           chip.addEventListener("dragstart", (e) => { dragName = name; e.dataTransfer.effectAllowed = "move"; });
@@ -726,6 +732,7 @@
       /* Ensure intrinsic height via square spacer */
       #lora-quickpick .lqp-tile{ position:relative; display:block; overflow:hidden; }
       #lora-quickpick .lqp-tile::before{ content:""; display:block; padding-top:100%; }
+      #lora-quickpick .lqp-tile--selected::after{ content:""; position:absolute; inset:0; z-index:4; border:3px solid #ff8a00; border-radius:inherit; pointer-events:none; }
       #lora-quickpick .lqp-tile__img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
       #lora-quickpick .lqp-tile__caption{
         position:absolute; left:0; right:0; bottom:0; width:100%;
@@ -777,7 +784,7 @@
           const enc = encodeURIComponent; const base = `/lora-quickpick/preview?name=${enc(name)}${key?`&key=${enc(key)}`:''}`;
           const v = (window._lqpImgVer || Date.now());
           const cands = ["png", "jpg", "jpeg", "webp", "jxl", "avif", "heif", "gif"].map(ext => base+`&ext=${ext}&v=${v}`);
-          const tile = el('button', { class:'lqp-tile', type:'button', title:name });
+          const tile = el('button', { class:'lqp-tile' + (selected.get(name)?.on ? ' lqp-tile--selected' : ''), type:'button', title:name, dataset:{ name } });
           const img = new Image(); img.className='lqp-tile__img'; let i=0; img.onerror=()=>{ if(i<cands.length) img.src=cands[i++]; else { img.remove(); tile.classList.add('lqp-tile--empty'); } }; img.onload=()=>{}; img.src=cands[i++];
           const cap = el('div', { class:'lqp-tile__caption' }, name);
           const star = el('span', { class:'star', title:'Add to favorites / remove' }, isFav ? '★' : '☆');

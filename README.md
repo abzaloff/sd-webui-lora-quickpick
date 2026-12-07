@@ -95,6 +95,8 @@ When using Hires. fix, the selected LoRAs are also injected into the hires promp
 ## Previews
 
 - If a preview image exists near the LoRA, it is shown in grid mode.
+- Previews named `model_name.preview.jpg` (or another supported image extension), as saved by Civitai Helper, are also shown.
+- Selected and enabled LoRAs have an orange outline in grid mode.
 - If no preview exists, an empty tile with the model name is shown.
 
 ## Compatibility Notes
