@@ -783,9 +783,43 @@
           const isFav = favorites.includes(favKey);
           const enc = encodeURIComponent; const base = `/lora-quickpick/preview?name=${enc(name)}${key?`&key=${enc(key)}`:''}`;
           const v = (window._lqpImgVer || Date.now());
-          const cands = ["png", "jpg", "jpeg", "webp", "jxl", "avif", "heif", "gif"].map(ext => base+`&ext=${ext}&v=${v}`);
+          const previewUrl = ext => base + `&ext=${ext}&v=${v}`;
+          const imageExts = ["png", "jpg", "jpeg", "webp", "jxl", "avif", "heif", "gif"];
           const tile = el('button', { class:'lqp-tile' + (selected.get(name)?.on ? ' lqp-tile--selected' : ''), type:'button', title:name, dataset:{ name } });
-          const img = new Image(); img.className='lqp-tile__img'; let i=0; img.onerror=()=>{ if(i<cands.length) img.src=cands[i++]; else { img.remove(); tile.classList.add('lqp-tile--empty'); } }; img.onload=()=>{}; img.src=cands[i++];
+          const img = new Image();
+          img.className = 'lqp-tile__img';
+          let imageIndex = 0;
+          img.onerror = () => {
+            if (imageIndex < imageExts.length) {
+              img.src = previewUrl(imageExts[imageIndex++]);
+              return;
+            }
+
+            const video = document.createElement('video');
+            video.className = img.className;
+            video.muted = true;
+            video.loop = true;
+            video.playsInline = true;
+            video.preload = 'metadata';
+            const videoExts = ['mp4', 'webm'];
+            let videoIndex = 0;
+            const play = () => video.play().catch(() => {});
+            const tryVideo = () => {
+              if (videoIndex === videoExts.length) {
+                video.remove();
+                tile.classList.add('lqp-tile--empty');
+                return;
+              }
+              video.src = previewUrl(videoExts[videoIndex++]) + '#t=0.001';
+              if (tile.matches(':hover')) play();
+            };
+            video.onerror = tryVideo;
+            tile.addEventListener('mouseenter', () => { if (video.parentNode) play(); });
+            tile.addEventListener('mouseleave', () => video.pause());
+            img.replaceWith(video);
+            tryVideo();
+          };
+          img.src = previewUrl(imageExts[imageIndex++]);
           const cap = el('div', { class:'lqp-tile__caption' }, name);
           const star = el('span', { class:'star', title:'Add to favorites / remove' }, isFav ? '★' : '☆');
           star.addEventListener('click', (e)=>{
