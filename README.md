@@ -95,6 +95,9 @@ When using Hires. fix, the selected LoRAs are also injected into the hires promp
 ## Previews
 
 - If a preview image exists near the LoRA, it is shown in grid mode.
+- Previews named `model_name.preview.jpg` (or another supported image extension), as saved by Civitai Helper, are also shown.
+- If no image can be loaded, the grid tries `.mp4` and `.webm` previews, including `.preview.mp4` and `.preview.webm`. Videos play muted on hover.
+- Selected and enabled LoRAs have an orange outline in grid mode.
 - If no preview exists, an empty tile with the model name is shown.
 
 ## Compatibility Notes
@@ -122,7 +125,7 @@ When using Hires. fix, the selected LoRAs are also injected into the hires promp
 
 ### Why is a tile empty in grid view?
 
-No preview image was found for that LoRA. This is expected behavior.
+No supported preview image or video was found for that LoRA.
 
 ### Where are favorites and presets stored?
 

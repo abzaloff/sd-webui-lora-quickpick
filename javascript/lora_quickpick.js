@@ -419,6 +419,9 @@
 
     function renderBox() {
       syncThemeVars();
+      wrapper.querySelectorAll(".lqp-tile").forEach(tile => {
+        tile.classList.toggle("lqp-tile--selected", !!selected.get(tile.dataset.name)?.on);
+      });
       box.innerHTML = "";
       const actions = el("div", { class: "lqp-actions" });
       const addBtn = (title, text, onClick) => {
@@ -567,6 +570,9 @@
             const obj = selected.get(name) || {w:1,on:true};
             obj.on = chk.checked; selected.set(name, obj);
             chip.classList.toggle("off", !chk.checked);
+            wrapper.querySelectorAll(".lqp-tile").forEach(tile => {
+              if (tile.dataset.name === name) tile.classList.toggle("lqp-tile--selected", chk.checked);
+            });
           });
 
           chip.addEventListener("dragstart", (e) => { dragName = name; e.dataTransfer.effectAllowed = "move"; });
@@ -726,6 +732,7 @@
       /* Ensure intrinsic height via square spacer */
       #lora-quickpick .lqp-tile{ position:relative; display:block; overflow:hidden; }
       #lora-quickpick .lqp-tile::before{ content:""; display:block; padding-top:100%; }
+      #lora-quickpick .lqp-tile--selected::after{ content:""; position:absolute; inset:0; z-index:4; border:3px solid #ff8a00; border-radius:inherit; pointer-events:none; }
       #lora-quickpick .lqp-tile__img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
       #lora-quickpick .lqp-tile__caption{
         position:absolute; left:0; right:0; bottom:0; width:100%;
@@ -776,41 +783,43 @@
           const isFav = favorites.includes(favKey);
           const enc = encodeURIComponent; const base = `/lora-quickpick/preview?name=${enc(name)}${key?`&key=${enc(key)}`:''}`;
           const v = (window._lqpImgVer || Date.now());
-          const IMG_EXTS = ["png", "jpg", "jpeg", "webp", "jxl", "avif", "heif", "gif"];
-          const VID_EXTS = ["mp4", "webm"];
-          const cands = IMG_EXTS.concat(VID_EXTS).map(ext => ({ ext, url: base+`&ext=${ext}&v=${v}` }));
-          const tile = el('button', { class:'lqp-tile', type:'button', title:name });
-          // Try every preview type in turn: images first, then videos (.mp4/.webm).
-          let media = null, i = 0;
-          const setMedia = (node) => { if (media && media.parentNode) media.replaceWith(node); media = node; };
-          const tryNext = () => {
-            if (i >= cands.length) {
-              if (media) media.remove();
-              tile.classList.add('lqp-tile--empty');
+          const previewUrl = ext => base + `&ext=${ext}&v=${v}`;
+          const imageExts = ["png", "jpg", "jpeg", "webp", "jxl", "avif", "heif", "gif"];
+          const tile = el('button', { class:'lqp-tile' + (selected.get(name)?.on ? ' lqp-tile--selected' : ''), type:'button', title:name, dataset:{ name } });
+          const img = new Image();
+          img.className = 'lqp-tile__img';
+          let imageIndex = 0;
+          img.onerror = () => {
+            if (imageIndex < imageExts.length) {
+              img.src = previewUrl(imageExts[imageIndex++]);
               return;
             }
-            const c = cands[i++];
-            if (VID_EXTS.includes(c.ext)) {
-              const vid = document.createElement('video');
-              vid.className = 'lqp-tile__img';
-              vid.muted = true; vid.loop = true; vid.playsInline = true;
-              vid.setAttribute('muted', ''); vid.setAttribute('playsinline', '');
-              vid.preload = 'metadata';
-              vid.onerror = tryNext;
-              vid.src = c.url + '#t=0.1';   // show first frame as the thumbnail
-              setMedia(vid);
-            } else {
-              const im = new Image();
-              im.className = 'lqp-tile__img';
-              im.onerror = tryNext;
-              im.src = c.url;
-              setMedia(im);
-            }
+
+            const video = document.createElement('video');
+            video.className = img.className;
+            video.muted = true;
+            video.loop = true;
+            video.playsInline = true;
+            video.preload = 'metadata';
+            const videoExts = ['mp4', 'webm'];
+            let videoIndex = 0;
+            const play = () => video.play().catch(() => {});
+            const tryVideo = () => {
+              if (videoIndex === videoExts.length) {
+                video.remove();
+                tile.classList.add('lqp-tile--empty');
+                return;
+              }
+              video.src = previewUrl(videoExts[videoIndex++]) + '#t=0.001';
+              if (tile.matches(':hover')) play();
+            };
+            video.onerror = tryVideo;
+            tile.addEventListener('mouseenter', () => { if (video.parentNode) play(); });
+            tile.addEventListener('mouseleave', () => video.pause());
+            img.replaceWith(video);
+            tryVideo();
           };
-          tryNext();
-          // play video previews only while hovered (keeps the grid light)
-          tile.addEventListener('mouseenter', () => { if (media && media.tagName === 'VIDEO') media.play().catch(()=>{}); });
-          tile.addEventListener('mouseleave', () => { if (media && media.tagName === 'VIDEO') { media.pause(); try { media.currentTime = 0.1; } catch(e){} } });
+          img.src = previewUrl(imageExts[imageIndex++]);
           const cap = el('div', { class:'lqp-tile__caption' }, name);
           const star = el('span', { class:'star', title:'Add to favorites / remove' }, isFav ? '★' : '☆');
           star.addEventListener('click', (e)=>{
@@ -826,7 +835,7 @@
           });
           tile.addEventListener('click', ()=> r.click());
           tile.addEventListener('contextmenu', (event) => openContextMenu(event, { name, folder:key }));
-          tile.append(media, cap, star);
+          tile.append(img, cap, star);
           grid.appendChild(tile);
         });
         grid.scrollTop = prevScroll;                // <--- and restore it
